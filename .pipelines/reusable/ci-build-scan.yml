@@ -1,0 +1,18 @@
+parameters:
+  - name: workingDirectory
+    type: string
+    default: '.'
+
+steps:
+  - script: |
+      git tag $(Build.BuildId)
+      git tag $(Build.BuildId)-dev
+      git push origin $(Build.BuildId)
+      git push origin $(Build.BuildId)-dev
+    displayName: 'Tag Commit as Build Number'
+
+  - script: |
+      echo "Running code scan on ${{ parameters.workingDirectory }}"
+      # Add your preferred scanner here (e.g., SonarQube, Checkmarx, trivy, etc.)
+      # trivy fs --severity HIGH,CRITICAL ${{ parameters.workingDirectory }}
+    displayName: 'Code Scan'

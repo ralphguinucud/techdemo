@@ -1,0 +1,28 @@
+trigger:
+  branches:
+    include:
+      - main
+      - release/*
+      - develop
+      - feature/*
+      - bugfix/*
+
+variables:
+  ARTIFACTORY_URL: $(ARTIFACTORY_URL)
+  ARTIFACTORY_USER: $(ARTIFACTORY_USER)
+  ARTIFACTORY_PASSWORD: $(ARTIFACTORY_PASSWORD)
+  REGISTRY_URL: $(REGISTRY_URL)
+  REGISTRY_REPO: 'docker-local'
+  AZURE_SERVICE_CONNECTION: $(AZURE_SERVICE_CONNECTION)
+  KEYVAULT_NAME: $(KEYVAULT_NAME)
+
+stages:
+  - template: .pipelines/reusable/ci-pipeline.yml
+    parameters:
+      nodeVersion: '18'
+      testCommand: 'npm test'
+      imageName: 'frontend-app'
+
+  - template: .pipelines/reusable/cd-pipeline.yml
+    parameters:
+      serviceName: 'frontend-app'

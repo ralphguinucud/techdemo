@@ -1,0 +1,27 @@
+parameters:
+  - name: serviceName
+    type: string
+  - name: chartPath
+    type: string
+    default: 'helm-charts/${{ parameters.serviceName }}'
+  - name: helmVersion
+    type: string
+    default: 'v3.14.0'
+
+steps:
+  - task: HelmInstaller@1
+    displayName: 'Install Helm ${{ parameters.helmVersion }}'
+    inputs:
+      helmVersionToInstall: ${{ parameters.helmVersion }}
+
+  - script: |
+      helm lint ${{ parameters.chartPath }}
+    displayName: 'Helm Lint - ${{ parameters.serviceName }}'
+
+  - script: |
+      helm template ${{ parameters.serviceName }} ${{ parameters.chartPath }} \
+        --namespace test-ns \
+        --debug > /tmp/${{ parameters.serviceName }}-rendered.yaml
+      echo "Rendered manifest preview:"
+      head -n 50 /tmp/${{ parameters.serviceName }}-rendered.yaml
+    displayName: 'Helm Template (dry render) - ${{ parameters.serviceName }}'

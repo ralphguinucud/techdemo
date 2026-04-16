@@ -1,0 +1,72 @@
+parameters:
+  - name: nodeVersion
+    type: string
+    default: '18'
+  - name: testCommand
+    type: string
+    default: 'npm test'
+  - name: imageName
+    type: string
+  - name: registryUrl
+    type: string
+    default: '$(REGISTRY_URL)'
+  - name: registryRepo
+    type: string
+    default: '$(REGISTRY_REPO)'
+  - name: buildNumber
+    type: string
+    default: '$(Build.BuildId)'
+
+stages:
+  - stage: Test
+    displayName: 'Unit Tests'
+    jobs:
+      - job: RunTests
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - checkout: self
+
+          - template: ci-test.yml
+            parameters:
+              nodeVersion: ${{ parameters.nodeVersion }}
+              testCommand: ${{ parameters.testCommand }}
+
+  - stage: Scan
+    displayName: 'Code Scan'
+    dependsOn: Test
+    jobs:
+      - job: CodeScan
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - checkout: self
+            persistCredentials: true
+
+          - template: ci-build-scan.yml
+
+  # Build only on develop, release/*, bugfix/*, main (skip for feature/*)
+  - ${{ if or(eq(variables['Build.SourceBranch'], 'refs/heads/develop'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/'), startsWith(variables['Build.SourceBranch'], 'refs/heads/bugfix/'), eq(variables['Build.SourceBranch'], 'refs/heads/main')) }}:
+    - stage: BuildAndPush
+      displayName: 'Build & Push Artifact'
+      dependsOn: Scan
+      jobs:
+        - job: BuildAndPush
+          pool:
+            vmImage: 'ubuntu-latest'
+          steps:
+            - checkout: self
+
+            - template: ci-docker-build.yml
+              parameters:
+                imageName: ${{ parameters.imageName }}
+                registryUrl: ${{ parameters.registryUrl }}
+                registryRepo: ${{ parameters.registryRepo }}
+                buildNumber: ${{ parameters.buildNumber }}
+
+            - template: ci-pull-push-artifact.yml
+              parameters:
+                imageName: ${{ parameters.imageName }}
+                registryUrl: ${{ parameters.registryUrl }}
+                registryRepo: ${{ parameters.registryRepo }}
+                buildNumber: ${{ parameters.buildNumber }}

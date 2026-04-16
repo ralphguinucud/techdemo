@@ -1,0 +1,23 @@
+parameters:
+  - name: imageName
+    type: string
+  - name: dockerfilePath
+    type: string
+    default: '.'
+  - name: registryUrl
+    type: string
+  - name: registryRepo
+    type: string
+    default: 'docker-local'
+  - name: buildNumber
+    type: string
+    default: '$(Build.BuildId)'
+
+steps:
+  - script: |
+      docker build \
+        --build-arg ARTIFACTORY_USERNAME=$(ARTIFACTORY_USER) \
+        --build-arg ARTIFACTORY_PASSWORD=$(ARTIFACTORY_PASSWORD) \
+        -t ${{ parameters.registryUrl }}/${{ parameters.registryRepo }}/${{ parameters.imageName }}:${{ parameters.buildNumber }} \
+        ${{ parameters.dockerfilePath }}
+    displayName: 'Build Docker Image - ${{ parameters.imageName }}'

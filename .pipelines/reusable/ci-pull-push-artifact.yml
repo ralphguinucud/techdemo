@@ -1,0 +1,45 @@
+parameters:
+  - name: imageName
+    type: string
+  - name: registryUrl
+    type: string
+  - name: registryRepo
+    type: string
+    default: 'docker-local'
+  - name: buildNumber
+    type: string
+    default: '$(Build.BuildId)'
+
+steps:
+  - task: JFrogCliV2@1
+    displayName: 'Setup JFrog CLI'
+    inputs:
+      jfrogPlatformConnection: 'your-jfrog-service-connection'
+
+  - script: |
+      jfrog config add artifactoryserver \
+        --url "$(ARTIFACTORY_URL)" \
+        --user "$(ARTIFACTORY_USER)" \
+        --access-token "$(ARTIFACTORY_PASSWORD)" \
+        --interactive=false
+    displayName: 'Configure JFrog CLI'
+
+  - task: Docker@2
+    displayName: 'Login to Docker Registry'
+    inputs:
+      command: login
+      containerRegistry: 'artifactory-docker-connection'
+
+  - script: |
+      jfrog rt docker-push \
+        ${{ parameters.registryUrl }}/${{ parameters.registryRepo }}/${{ parameters.imageName }}:${{ parameters.buildNumber }} \
+        ${{ parameters.registryRepo }} \
+        --build-name=${{ parameters.imageName }} \
+        --build-number=${{ parameters.buildNumber }}
+    displayName: 'Push Image - ${{ parameters.imageName }}'
+
+  - script: |
+      jfrog rt build-collect-env ${{ parameters.imageName }} ${{ parameters.buildNumber }}
+      jfrog rt build-add-git ${{ parameters.imageName }} ${{ parameters.buildNumber }}
+      jfrog rt build-publish ${{ parameters.imageName }} ${{ parameters.buildNumber }}
+    displayName: 'Publish Build Info - ${{ parameters.imageName }}'

@@ -1,0 +1,61 @@
+parameters:
+  - name: namespace
+    type: string
+  - name: keyvaultSecret
+    type: string
+  - name: serviceName
+    type: string
+  - name: registryUrl
+    type: string
+  - name: registryRepo
+    type: string
+    default: 'docker-local'
+  - name: buildNumber
+    type: string
+    default: '$(Build.BuildId)'
+  - name: chartPath
+    type: string
+    default: 'helm-charts/${{ parameters.serviceName }}'
+  - name: helmVersion
+    type: string
+    default: 'v3.14.0'
+  - name: helmTimeout
+    type: string
+    default: '5m'
+
+steps:
+  - task: HelmInstaller@1
+    displayName: 'Install Helm ${{ parameters.helmVersion }}'
+    inputs:
+      helmVersionToInstall: ${{ parameters.helmVersion }}
+
+  - task: AzureKeyVault@2
+    displayName: 'Fetch Kubeconfig from Key Vault'
+    inputs:
+      azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+      KeyVaultName: '$(KEYVAULT_NAME)'
+      SecretsFilter: '${{ parameters.keyvaultSecret }}'
+      RunAsPreJob: false
+
+  - script: |
+      echo "$(${{ parameters.keyvaultSecret }})" | base64 -d > /tmp/kubeconfig
+      chmod 600 /tmp/kubeconfig
+    displayName: 'Setup Kubeconfig'
+    env:
+      KUBECONFIG_SECRET: $(${{ parameters.keyvaultSecret }})
+
+  - script: |
+      helm upgrade --install ${{ parameters.serviceName }} ${{ parameters.chartPath }} \
+        --namespace ${{ parameters.namespace }} \
+        --kubeconfig /tmp/kubeconfig \
+        --atomic \
+        --timeout ${{ parameters.helmTimeout }} \
+        --set image.repository=${{ parameters.registryUrl }}/${{ parameters.registryRepo }}/${{ parameters.serviceName }} \
+        --set image.tag=${{ parameters.buildNumber }} \
+        --set image.pullPolicy=IfNotPresent
+    displayName: 'Helm Deploy ${{ parameters.serviceName }} - ${{ parameters.namespace }}'
+
+  - script: |
+      rm -f /tmp/kubeconfig
+    displayName: 'Cleanup Kubeconfig'
+    condition: always()

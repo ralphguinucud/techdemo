@@ -1,0 +1,46 @@
+parameters:
+  - name: namespace
+    type: string
+  - name: keyvaultSecret
+    type: string
+  - name: serviceName
+    type: string
+  - name: registryUrl
+    type: string
+  - name: registryRepo
+    type: string
+    default: 'docker-local'
+  - name: buildNumber
+    type: string
+    default: '$(Build.BuildId)'
+
+steps:
+  - task: AzureKeyVault@2
+    displayName: 'Fetch Kubeconfig from Key Vault'
+    inputs:
+      azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+      KeyVaultName: '$(KEYVAULT_NAME)'
+      SecretsFilter: '${{ parameters.keyvaultSecret }}'
+      RunAsPreJob: false
+
+  - script: |
+      echo "$(${{ parameters.keyvaultSecret }})" | base64 -d > /tmp/kubeconfig
+      chmod 600 /tmp/kubeconfig
+    displayName: 'Setup Kubeconfig'
+    env:
+      KUBECONFIG_SECRET: $(${{ parameters.keyvaultSecret }})
+
+  - script: |
+      kubectl --kubeconfig=/tmp/kubeconfig \
+        set image deployment/${{ parameters.serviceName }} \
+        ${{ parameters.serviceName }}=${{ parameters.registryUrl }}/${{ parameters.registryRepo }}/${{ parameters.serviceName }}:${{ parameters.buildNumber }} \
+        -n ${{ parameters.namespace }}
+      kubectl --kubeconfig=/tmp/kubeconfig \
+        rollout status deployment/${{ parameters.serviceName }} \
+        -n ${{ parameters.namespace }} --timeout=120s
+    displayName: 'Deploy ${{ parameters.serviceName }} - ${{ parameters.namespace }}'
+
+  - script: |
+      rm -f /tmp/kubeconfig
+    displayName: 'Cleanup Kubeconfig'
+    condition: always()

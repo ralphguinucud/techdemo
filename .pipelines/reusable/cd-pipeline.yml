@@ -1,0 +1,109 @@
+parameters:
+  - name: serviceName
+    type: string
+  - name: registryUrl
+    type: string
+    default: '$(REGISTRY_URL)'
+  - name: registryRepo
+    type: string
+    default: '$(REGISTRY_REPO)'
+  - name: buildNumber
+    type: string
+    default: '$(Build.BuildId)'
+
+stages:
+  - ${{ if eq(variables['Build.SourceBranch'], 'refs/heads/develop') }}:
+    - stage: DeployDev
+      displayName: 'Deploy to DEV'
+      dependsOn: BuildAndPush
+      jobs:
+        - deployment: DeployToDev
+          environment: 'dev'
+          pool:
+            vmImage: 'ubuntu-latest'
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+
+                  - template: cd-deploy-aks.yml
+                    parameters:
+                      namespace: 'dev-ns'
+                      keyvaultSecret: 'kubeconfig-dev-ns'
+                      serviceName: ${{ parameters.serviceName }}
+                      registryUrl: ${{ parameters.registryUrl }}
+                      registryRepo: ${{ parameters.registryRepo }}
+                      buildNumber: ${{ parameters.buildNumber }}
+
+  - ${{ if startsWith(variables['Build.SourceBranch'], 'refs/heads/release/') }}:
+    - stage: DeployUAT
+      displayName: 'Deploy to UAT'
+      dependsOn: BuildAndPush
+      jobs:
+        - deployment: DeployToUAT
+          environment: 'uat'
+          pool:
+            vmImage: 'ubuntu-latest'
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+
+                  - template: cd-deploy-aks.yml
+                    parameters:
+                      namespace: 'uat-ns'
+                      keyvaultSecret: 'kubeconfig-uat-ns'
+                      serviceName: ${{ parameters.serviceName }}
+                      registryUrl: ${{ parameters.registryUrl }}
+                      registryRepo: ${{ parameters.registryRepo }}
+                      buildNumber: ${{ parameters.buildNumber }}
+
+  - ${{ if startsWith(variables['Build.SourceBranch'], 'refs/heads/bugfix/') }}:
+    - stage: DeployUATBugfix
+      displayName: 'Deploy Bugfix to UAT'
+      dependsOn: BuildAndPush
+      jobs:
+        - deployment: DeployBugfixToUAT
+          environment: 'uat'
+          pool:
+            vmImage: 'ubuntu-latest'
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+
+                  - template: cd-deploy-aks.yml
+                    parameters:
+                      namespace: 'uat-ns'
+                      keyvaultSecret: 'kubeconfig-uat-ns'
+                      serviceName: ${{ parameters.serviceName }}
+                      registryUrl: ${{ parameters.registryUrl }}
+                      registryRepo: ${{ parameters.registryRepo }}
+                      buildNumber: ${{ parameters.buildNumber }}
+
+  - ${{ if eq(variables['Build.SourceBranch'], 'refs/heads/main') }}:
+    - stage: DeployProd
+      displayName: 'Deploy to PROD'
+      dependsOn: BuildAndPush
+      jobs:
+        - deployment: DeployToProd
+          environment: 'production'
+          pool:
+            vmImage: 'ubuntu-latest'
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - checkout: self
+
+                  - template: cd-deploy-aks.yml
+                    parameters:
+                      namespace: 'prod-ns'
+                      keyvaultSecret: 'kubeconfig-prod-ns'
+                      serviceName: ${{ parameters.serviceName }}
+                      registryUrl: ${{ parameters.registryUrl }}
+                      registryRepo: ${{ parameters.registryRepo }}
+                      buildNumber: ${{ parameters.buildNumber }}

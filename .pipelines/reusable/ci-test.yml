@@ -1,0 +1,26 @@
+parameters:
+  - name: workingDirectory
+    type: string
+    default: '.'
+  - name: nodeVersion
+    type: string
+    default: '18'
+  - name: testCommand
+    type: string
+    default: 'npm test'
+
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '${{ parameters.nodeVersion }}'
+    displayName: 'Install Node.js ${{ parameters.nodeVersion }}'
+
+  - script: |
+      cd ${{ parameters.workingDirectory }}
+      npm ci
+    displayName: 'Install Dependencies'
+
+  - script: |
+      cd ${{ parameters.workingDirectory }}
+      ${{ parameters.testCommand }}
+    displayName: 'Run Unit Tests'
